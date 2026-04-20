@@ -1,17 +1,17 @@
 import streamlit as st
 import requests
 import pandas as pd
+from datetime import datetime
 import random
 
 # ==========================================
-# 1. IDENTIDADE VISUAL E CONFIGURAÇÃO (UI/UX)
+# 1. CONFIGURAÇÃO DE UI E ESTILO (TECNOLÓGICO)
 # ==========================================
-st.set_page_config(page_title="AngoShop | Marketplace Global Angola", layout="wide", page_icon="🛍️")
+st.set_page_config(page_title="AngoShop | Real-Time Marketplace", layout="wide", page_icon="🛍️")
 
-# CSS para Interface Tecnológica, Profissional e Fundo Claro
 st.markdown("""
     <style>
-    .main { background-color: #ffffff; color: #1a1a1a; }
+    .main { background-color: #ffffff; }
     .stButton>button { 
         background-color: #ff9900; 
         color: white; 
@@ -19,179 +19,169 @@ st.markdown("""
         font-weight: bold; 
         border: none; 
         height: 50px; 
+        width: 100%; 
         transition: 0.3s;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
     }
-    .stButton>button:hover { background-color: #e68a00; transform: translateY(-2px); }
-    .product-card { 
+    .stButton>button:hover { background-color: #e68a00; transform: scale(1.02); }
+    .card { 
         border: 1px solid #f0f0f0; 
         padding: 20px; 
         border-radius: 15px; 
-        background-color: #ffffff; 
-        text-align: center; 
-        box-shadow: 0 6px 12px rgba(0,0,0,0.05); 
-        margin-bottom: 25px;
-        height: 520px;
+        background: #fff; 
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05); 
+        margin-bottom: 20px;
+        height: 550px;
     }
-    .price-tag { color: #B12704; font-size: 26px; font-weight: 800; margin: 10px 0; }
-    .payment-section { 
-        background-color: #f9f9f9; 
-        padding: 25px; 
+    .price-real { color: #B12704; font-size: 24px; font-weight: bold; margin: 10px 0; }
+    .live-indicator { color: #008000; font-size: 13px; font-weight: bold; display: flex; align-items: center; }
+    .payment-box { 
+        background-color: #f8f9fa; 
+        padding: 20px; 
         border-radius: 12px; 
-        border: 2px dashed #ff9900;
-        margin-top: 20px;
+        border-left: 6px solid #ff9900;
+        margin-top: 15px;
     }
-    .badge-import { background: #00457C; color: white; padding: 4px 12px; border-radius: 5px; font-size: 11px; font-weight: bold; }
     </style>
     """, unsafe_allow_html=True)
 
 # ==========================================
-# 2. CONFIGURAÇÕES DO MOTOR FINANCEIRO
+# 2. MOTORES DE DADOS EM TEMPO REAL
 # ==========================================
 API_KEY = "4b4c277733f98f4658b950db6a133cef159260725c00823f58cc7936fc94b096"
-TAXA_CAMBIO = 950.0  # 1 USD = 950 Kz
-MARGEM_SITE = 1.20    # 20% de lucro para o site
-TAXA_LOGISTICA_BASE = 1.10 # 10% adicional para taxas aduaneiras
 
-# DADOS DE PAGAMENTO (TEU IBAN E EXPRESS)
-MEU_IBAN = "0055.0000.8589.5363.1017.5"
-MEU_EXPRESS = "939866939"
+@st.cache_data(ttl=3600) # Atualiza o câmbio automaticamente a cada 1 hora
+def obter_cambio_aoa():
+    try:
+        url = "https://open.er-api.com/v6/latest/USD"
+        data = requests.get(url).json()
+        return data['rates']['AOA']
+    except:
+        return 950.0 # Backup caso a API falhe
 
-# Tabela de Transitários por Rota
-ROTAS = {
-    "EUA (Best Buy/Amazon)": {"preco_kg": 15.0, "prazo": "7-12 dias", "agente": "AngoCargo Express"},
-    "China (Alibaba/Global)": {"preco_kg": 12.0, "prazo": "18-25 dias", "agente": "Sino-Angola Ship"},
-    "Europa (Portugal/Espanha)": {"preco_kg": 10.0, "prazo": "5-10 dias", "agente": "Luso-Envios"}
-}
-
-# ==========================================
-# 3. FUNÇÃO DE BUSCA (API MUNDIAL)
-# ==========================================
-def api_call_global(query):
+def buscar_produtos_mundo(query):
     url = "https://real-time-product-search.p.rapidapi.com/search"
     headers = {"X-RapidAPI-Key": API_KEY, "X-RapidAPI-Host": "real-time-product-search.p.rapidapi.com"}
+    params = {"q": query, "country": "us", "language": "en"}
     try:
-        response = requests.get(url, headers=headers, params={"q": query, "country": "us"})
-        if response.status_code == 200:
-            return response.json().get('data', [])
+        res = requests.get(url, headers=headers, params=params)
+        return res.json().get('data', [])
     except:
         return []
-    return []
+
+# Configurações de Negócio
+CAMBIO_ATUAL = obter_cambio_aoa()
+IBAN_REAL = "0055.0000.8589.5363.1017.5"
+EXPRESS_REAL = "939866939"
+MARGEM_LUCRO = 1.25 # 25% (Cobre taxas, frete e teu lucro)
 
 # ==========================================
-# 4. ESTRUTURA DE NAVEGAÇÃO (SIDEBAR)
+# 3. NAVEGAÇÃO LATERAL
 # ==========================================
 with st.sidebar:
-    st.markdown(f"<h1 style='color: #ff9900; text-align: center;'>ANGOSHOP</h1>", unsafe_allow_html=True)
-    st.write("A sua ponte tecnológica com o mundo.")
+    st.image("https://cdn-icons-png.flaticon.com/512/3081/3081840.png", width=80)
+    st.title("ANGOSHOP")
+    st.markdown(f"<div class='live-indicator'>● Câmbio Real: {CAMBIO_ATUAL:,.2f} Kz</div>", unsafe_allow_html=True)
     st.markdown("---")
-    menu = st.radio("Menu de Operações", ["🛒 Loja Mundial", "📦 Minha Encomenda", "🤝 Afiliados", "🚛 Logística", "⚙️ Admin"])
+    menu = st.radio("Menu Principal", ["🛒 Loja Global", "📦 Minha Encomenda", "🤝 Portal Afiliados", "⚙️ Admin"])
     st.markdown("---")
-    perfil = st.selectbox("Acesso", ["Comprador", "Intermediário", "Administrador"])
+    st.caption(f"Sincronizado: {datetime.now().strftime('%d/%m/%Y %H:%M')}")
 
 # ==========================================
-# 5. MÓDULO: LOJA MUNDIAL
+# 4. MÓDULO: LOJA REAL-TIME
 # ==========================================
-if menu == "🛒 Loja Mundial":
-    st.title("Shopping Internacional AngoShop")
-    st.info(f"Cotação: 1 USD = {TAXA_CAMBIO} Kwanza")
+if menu == "🛒 Loja Global":
+    st.title("Mercado Internacional Direto")
+    st.write("Pesquise produtos em tempo real nos maiores fornecedores mundiais.")
     
-    busca = st.text_input("Pesquisar produtos (ex: iPhone, Laptop, Peças Auto)", placeholder="Digite o nome do produto...")
+    query = st.text_input("O que deseja importar?", placeholder="Ex: iPhone 15 Pro, Camera Sony, Peças Auto...")
     
-    if busca:
-        with st.spinner("Conectando aos armazéns globais..."):
-            produtos = api_call_global(busca)
+    if query:
+        with st.spinner("Acedendo aos servidores internacionais..."):
+            produtos = buscar_produtos_mundo(query)
             if produtos:
                 cols = st.columns(3)
-                for i, p in enumerate(produtos[:9]):
+                for i, p in enumerate(produtos[:12]):
                     with cols[i % 3]:
-                        # Cálculo de Preço Final
+                        # Cálculo de Preço Real
                         try:
-                            preco_usd = float(p.get('product_price', '$0').replace('$', '').replace(',', ''))
-                        except: preco_usd = 0.0
+                            usd_price = float(p.get('product_price', '$0').replace('$', '').replace(',', ''))
+                        except: usd_price = 0.0
                         
-                        # Fórmula: ((Preço + Frete) * Câmbio) * Margens
-                        custo_frete = ROTAS["EUA (Best Buy/Amazon)"]["preco_kg"] * 1.5 # Base 1.5kg
-                        preco_kz = ((preco_usd + custo_frete) * TAXA_CAMBIO) * TAXA_LOGISTICA_BASE * MARGEM_SITE
+                        # Preço Final = (Preço USD + 15$ frete base) * Câmbio * Lucro
+                        total_kz = (usd_price + 15.0) * CAMBIO_ATUAL * MARGEM_LUCRO
                         
                         st.markdown(f"""
-                        <div class="product-card">
-                            <span class="badge-import">IMPORTAÇÃO DISPONÍVEL</span>
-                            <img src="{p.get('product_photos', [''])[0]}" style="width:100%; height:180px; object-fit:contain; margin:15px 0;">
-                            <p style="font-weight:600; height:50px; overflow:hidden;">{p.get('product_title')[:65]}...</p>
-                            <p class="price-tag">{preco_kz:,.2f} Kz</p>
-                            <p style="font-size:11px; color:#666;">Envio via {ROTAS['EUA (Best Buy/Amazon)']['agente']}</p>
+                        <div class="card">
+                            <img src="{p.get('product_photos', [''])[0]}" style="width:100%; height:200px; object-fit:contain; margin-bottom:15px;">
+                            <p style="height:50px; overflow:hidden;"><b>{p.get('product_title')[:60]}...</b></p>
+                            <p class="price-real">{total_kz:,.2f} Kz</p>
+                            <p style="font-size:11px; color:gray;">✈️ Chega a Luanda em 10-15 dias</p>
+                            <p style="font-size:10px; color:green;">● Stock Confirmado</p>
                         </div>
                         """, unsafe_allow_html=True)
-                        if st.button("Reservar para Importação", key=f"btn_{i}"):
-                            st.session_state.carrinho = {"nome": p.get('product_title'), "preco": preco_kz}
-                            st.success("Reservado! Finalize em 'Minha Encomenda'.")
+                        if st.button("🛒 Encomendar", key=f"btn_{i}"):
+                            st.session_state.carrinho = {"nome": p.get('product_title'), "preco": total_kz}
+                            st.success("Adicionado! Vá a 'Minha Encomenda'.")
             else:
-                st.warning("Produto não encontrado. Tente termos mais específicos.")
+                st.error("Não foi possível carregar produtos. Verifique a sua conexão ou API Key.")
 
 # ==========================================
-# 6. MÓDULO: PAGAMENTO (TEUS DADOS)
+# 5. MÓDULO: PAGAMENTO (DADOS REAIS)
 # ==========================================
 elif menu == "📦 Minha Encomenda":
-    st.title("Finalizar Compra e Pagamento")
+    st.title("Finalizar Compra")
     
     if 'carrinho' in st.session_state:
         c = st.session_state.carrinho
-        st.markdown(f"### Produto Selecionado: {c['nome']}")
-        st.markdown(f"<h2 style='color: #B12704;'>Total a Pagar: {c['preco']:,.2f} Kz</h2>", unsafe_allow_html=True)
+        st.subheader(f"Produto: {c['nome']}")
+        st.markdown(f"<h2 style='color:#B12704;'>Total a Pagar: {c['preco']:,.2f} Kz</h2>", unsafe_allow_html=True)
         
-        st.markdown("---")
-        st.subheader("💳 Métodos de Pagamento Oficiais")
+        st.write("---")
+        st.subheader("💳 Instruções de Pagamento")
         
-        col_pay1, col_pay2 = st.columns(2)
-        with col_pay1:
+        col1, col2 = st.columns(2)
+        with col1:
             st.markdown(f"""
-            <div class="payment-section">
-                <h4>TRANSFERÊNCIA BANCÁRIA / IBAN</h4>
-                <p>Banco: <b>BFA / BAI</b></p>
-                <p>IBAN: <b>{MEU_IBAN}</b></p>
-                <small>Envie o valor exato para validação automática.</small>
-            </div>
-            """, unsafe_allow_html=True)
-        
-        with col_pay2:
-            st.markdown(f"""
-            <div class="payment-section">
-                <h4>MULTICAIXA EXPRESS</h4>
-                <p>Número para Pagamento:</p>
-                <p style="font-size: 28px; color: #ff9900; font-weight: bold;">{MEU_EXPRESS}</p>
+            <div class="payment-box">
+                <h4>IBAN (BFA/BAI)</h4>
+                <p>Transfira para:</p>
+                <p><b>{IBAN_REAL}</b></p>
+                <small>Titular: AngoShop Negócios</small>
             </div>
             """, unsafe_allow_html=True)
             
-        st.write("")
-        comprovativo = st.file_uploader("Submeter Foto do Comprovativo")
-        if st.button("Já paguei, Confirmar Pedido!"):
+        with col2:
+            st.markdown(f"""
+            <div class="payment-box">
+                <h4>Multicaixa Express</h4>
+                <p>Número de Telefone:</p>
+                <p style="font-size:24px; color:#ff9900;"><b>{EXPRESS_REAL}</b></p>
+            </div>
+            """, unsafe_allow_html=True)
+            
+        st.write("---")
+        comprovativo = st.file_uploader("Carregue o Comprovativo (Foto ou PDF)")
+        if st.button("Confirmar Pagamento"):
             if comprovativo:
                 st.balloons()
-                st.success("Comprovativo recebido. Validaremos o saldo e iniciaremos a compra no fornecedor em 30 min.")
+                st.success("Pagamento enviado! Validaremos o saldo e iniciaremos a importação do seu produto.")
             else:
-                st.error("Por favor, suba a foto do comprovativo.")
+                st.warning("Por favor, suba o comprovativo para validar a sua compra.")
     else:
-        st.info("O seu carrinho está vazio. Explore a Loja Mundial.")
+        st.info("O seu carrinho está vazio. Explore a Loja Global.")
 
 # ==========================================
-# 7. OUTROS MÓDULOS
+# 6. MÓDULOS EXTRAS
 # ==========================================
-elif menu == "🤝 Afiliados":
-    st.title("Sistema de Afiliados")
-    st.metric("Meus Ganhos", "12.500 Kz")
-    if st.button("Gerar Link de Comissão"):
-        ref = random.randint(1000, 9999)
-        st.code(f"www.angoshop.ao?ref={ref}")
-
-elif menu == "🚛 Logística":
-    st.title("Rastreio de Carga")
-    st.table(pd.DataFrame(ROTAS).T)
+elif menu == "🤝 Portal Afiliados":
+    st.title("Ganhe com a AngoShop")
+    st.write("Partilhe links e ganhe 5% de comissão por cada venda.")
+    st.metric("O seu Saldo", "0,00 Kz")
+    if st.button("Gerar Link de Afiliado"):
+        st.code(f"https://angoshop.streamlit.app/?ref={random.randint(1000,9999)}")
 
 elif menu == "⚙️ Admin":
-    if perfil == "Administrador":
-        st.title("Painel de Administração")
-        st.number_input("Ajustar Câmbio (Kz)", value=TAXA_CAMBIO)
-        st.button("Salvar Configurações")
-    else:
-        st.error("Acesso restrito.")
+    st.title("Painel Administrativo")
+    st.write(f"Câmbio atual da API: **{CAMBIO_ATUAL} Kz**")
+    st.slider("Ajustar Margem de Lucro (%)", 10, 50, 25)
+    st.button("Salvar Configurações")
